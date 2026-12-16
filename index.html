@@ -29,7 +29,7 @@ textarea{resize:vertical}label{font-weight:700;font-size:.9rem}
 .book h3{margin:0;font-size:1.05rem}.mut{color:var(--mut);font-size:.88rem}
 .chip{display:inline-block;background:var(--pri2);color:var(--pri);border-radius:999px;padding:2px 10px;font-size:.8rem;margin:2px 4px 2px 0;font-weight:700}
 .stars{color:var(--acc);letter-spacing:2px}.stars.pick span{cursor:pointer;font-size:1.7rem}
-.rx{display:flex;gap:6px;flex-wrap:wrap}.rx button{border:2px solid var(--line);background:none;border-radius:999px;padding:4px 10px;cursor:pointer}.rx button.on{border-color:var(--pri);background:var(--pri2)}
+.rx{display:flex;gap:6px;flex-wrap:wrap}.rx button{border:2px solid var(--line);background:none;border-radius:999px;padding:3px 10px;cursor:pointer;font-size:1.2rem;line-height:1.3}.rx button small{font-size:.8rem;color:var(--mut);font-weight:700}.rx button.on{border-color:var(--pri);background:var(--pri2)}
 .cm{border-top:1px dashed var(--line);padding:6px 0;font-size:.92rem;display:flex;justify-content:space-between;gap:8px}
 details summary{cursor:pointer;font-weight:700;color:var(--pri)}
 .row{display:flex;gap:8px}.row input{margin:0}
@@ -44,17 +44,25 @@ dialog::backdrop{background:#0008}
 .err{color:#e5484d;font-weight:700;min-height:1.2em}
 .hide{display:none!important}
 .by{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:.92rem;border-bottom:1px solid var(--line);padding-bottom:6px}
+#pop{position:fixed;z-index:60;display:none;background:var(--card);border:2px solid var(--line);border-radius:16px;padding:8px;box-shadow:0 8px 24px #0004;max-width:min(92vw,320px);flex-wrap:wrap;gap:4px}
+#pop button{border:0;background:none;font-size:1.7rem;cursor:pointer;border-radius:10px;padding:4px 6px;line-height:1.2}
+#pop button:hover,#pop button.on{background:var(--pri2)}
+.rxadd{border:2px dashed var(--line);background:none;border-radius:999px;padding:4px 14px;cursor:pointer;font-size:1.1rem;color:var(--pri);font-weight:700}
+.rxsum{display:flex;gap:6px;flex-wrap:wrap;background:var(--pri2);border-radius:14px;padding:5px 8px;margin-top:6px}
+.rxsum button{border:2px solid transparent;background:var(--card);border-radius:999px;padding:2px 10px;cursor:pointer;font-size:1.1rem;line-height:1.3}
+.rxsum button.on{border-color:var(--pri)}
+.rxsum small{font-size:.8rem;color:var(--mut);font-weight:700}
 #toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--adm);color:var(--admt);padding:10px 16px;border-radius:12px;display:none;z-index:99;max-width:90%}
 </style>
 </head>
 <body>
 <div class="wrap" id="root"></div>
-<dialog id="dlg"></dialog><div id="toast"></div>
+<dialog id="dlg"></dialog><div id="pop"></div><div id="toast"></div>
 <script>
 const API='https://dnkjdixhtauvdaypdyqs.supabase.co',KEY='sb_publishable_P74WM-SxKXVHr6oSkNEBUA_FntCp5tB';
 const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const $=s=>document.querySelector(s);
-let S={code:'',me:'',tok:'',cls:null,genres:[],cfg:{impReq:true,tags:true},cross:false,books:[],scope:'mine',adm:false,pw:'',classes:[],showPanel:false,q:'',fg:'',fr:'',ft:'',open:new Set()};
+let S={code:'',me:'',tok:'',cls:null,genres:[],reacts:[],cfg:{impReq:true,tags:true},cross:false,books:[],scope:'mine',adm:false,pw:'',classes:[],showPanel:false,q:'',fg:'',fr:'',ft:'',open:new Set()};
 try{S.me=localStorage.getItem('bdc_nick')||''}catch(e){}
 try{S.tok=localStorage.getItem('bdc_tok')||'';if(!S.tok){S.tok=[...crypto.getRandomValues(new Uint8Array(16))].map(x=>x.toString(16).padStart(2,'0')).join('');localStorage.setItem('bdc_tok',S.tok)}}catch(e){if(!S.tok)S.tok=Math.random().toString(36).slice(2)+Math.random().toString(36).slice(2)}
 const stars=n=>'★'.repeat(n)+'☆'.repeat(5-n);
@@ -65,7 +73,7 @@ async function rpc(fn,a){
  return j;
 }
 function toast(t){const e=$('#toast');e.textContent=t;e.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(()=>e.style.display='none',3500)}
-async function load(){const d=await rpc('get_state',{p_code:S.code,p_tok:S.tok});S.cls=d.cls;S.genres=d.genres;S.cfg=d.cfg;S.cross=d.cross;S.books=d.books;if(!d.cross)S.scope='mine'}
+async function load(){const d=await rpc('get_state',{p_code:S.code,p_tok:S.tok});S.cls=d.cls;S.genres=d.genres;S.reacts=d.reacts;S.cfg=d.cfg;S.cross=d.cross;S.books=d.books;if(!d.cross)S.scope='mine'}
 async function adminLoad(){S.classes=await rpc('admin_get',{p_pw:S.pw})}
 const vis=()=>S.books.filter(b=>S.scope==='all'||b.cls===S.cls);
 
@@ -103,12 +111,12 @@ function renderList(){
 }
 function card(b){
  const cov=b.cov?`<img class="cov" src="${esc(b.cov)}" alt="Copertina" onerror="this.outerHTML='<div class=&quot;cov&quot;>${esc(b.t[0])}</div>'">`:`<div class="cov">${esc(b.t[0])}</div>`;
- const mine=n=>b.rx[n].includes(S.me)?'on':'';
+ const rxs=S.reacts.filter(e=>(b.rx[e]||[]).length).map(e=>{const l=b.rx[e];return `<button class="${l.includes(S.me)?'on':''}" data-a="rx" data-k="${esc(e)}" data-id="${b.id}" title="${esc(l.join(', '))}">${esc(e)} <small>${l.length}</small></button>`}).join('');
  const mod=S.adm?`<div class="mod"><button class="btn ghost sm" data-a="edit" data-id="${b.id}">✏️ Modifica</button><button class="btn warn sm" data-a="del" data-id="${b.id}">🗑️ Elimina scheda</button>${b.cov?`<button class="btn warn sm" data-a="delcov" data-id="${b.id}">Rimuovi immagine</button>`:''}</div>`:'';
  return `<article class="card book">${mod}<div class="by"><span>👤 <b>${esc(b.by)}</b>${S.scope==='all'?' · '+esc(b.cls):''}</span>${b.mine&&!S.adm?`<button class="btn ghost sm" data-a="edit" data-id="${b.id}">✏️ Modifica</button>`:''}</div><div class="top">${cov}<div><h3>${esc(b.t)}</h3><div class="mut">di ${esc(b.a)}</div><span class="chip">${esc(b.g)}</span><div class="stars">${stars(b.r)}</div></div></div>
  <div>${esc(b.p)}</div>${b.i?`<div class="mut"><b>Cosa ne penso:</b> ${esc(b.i)}</div>`:''}
  ${b.tags.length?`<div>👉 Per: ${b.tags.map(t=>`<span class="chip">@${esc(t)}</span>`).join('')}</div>`:''}
- <div class="rx"><button class="${mine('ins')}" data-a="rx" data-k="ins" data-id="${b.id}">✨ Mi ispira ${b.rx.ins.length}</button><button class="${mine('lett')}" data-a="rx" data-k="lett" data-id="${b.id}">✅ Letto anch’io ${b.rx.lett.length}</button></div>
+ <div><button class="rxadd" data-a="pop" data-id="${b.id}" aria-label="Aggiungi una reazione">😊 ＋</button>${rxs?`<div class="rxsum">${rxs}</div>`:''}</div>
  <details data-id="${b.id}" ${S.open.has(b.id)?'open':''}><summary>💬 Commenti (${b.cm.length})</summary>
  ${b.cm.map(c=>`<div class="cm"><span><b>${esc(c.by)}</b>: ${esc(c.tx)}</span>${S.adm?`<button class="btn warn sm" data-a="delcm" data-id="${b.id}" data-c="${c.id}">🗑️</button>`:''}</div>`).join('')}
  <div class="row" style="margin-top:6px"><input id="c${b.id}" maxlength="200" placeholder="Scrivi un commento gentile…"><button class="btn sm" data-a="cm" data-id="${b.id}">Invia</button></div></details></article>`;
@@ -118,6 +126,7 @@ function renderPanel(){
  p.innerHTML=`<div class="adm"><h3>⚙️ Impostazioni docente</h3>
  <b>Generi del menu a tendina</b><div>${S.genres.map((g,i)=>`<span class="chip">${esc(g)} <a href="#" data-a="rmg" data-i="${i}" style="color:#e5484d">✕</a></span>`).join('')}</div>
  <div class="row"><input id="ng" placeholder="Nuovo genere"><button class="btn sm" data-a="addg">Aggiungi</button></div>
+ <b>Reazioni (emoji, massimo 10)</b><div>${S.reacts.map((g,i)=>`<span class="chip" style="font-size:1.1rem">${esc(g)} <a href="#" data-a="rme" data-i="${i}" style="color:#e5484d">✕</a></span>`).join('')}</div><div class="row"><input id="ne" placeholder="Scrivi o incolla un’emoji 😀" ${S.reacts.length>=10?'disabled':''}><button class="btn sm" data-a="adde">Aggiungi</button></div>
  <b>Campi e visibilità</b><div><label><input type="checkbox" style="width:auto" id="c1" ${S.cfg.impReq?'checked':''} data-a="cfg"> Impressione personale obbligatoria</label><br><label><input type="checkbox" style="width:auto" id="c2" ${S.cfg.tags?'checked':''} data-a="cfg"> Mostra “A chi lo consigli?”</label><br><label><input type="checkbox" style="width:auto" id="c3" ${S.cross?'checked':''} data-a="cfg"> Gli studenti vedono anche i libri delle altre classi</label></div>
  <b>Password docente</b><div class="row" style="margin:4px 0"><input id="np" type="password" placeholder="Nuova password (min. 4 caratteri)"><button class="btn sm" data-a="chpw">Cambia</button></div>
  <b>Classi e codici</b>${S.classes.map(c=>`<div class="row" style="margin:4px 0"><span class="chip">${esc(c.n)}</span><span class="mut" style="color:#d1d5db">Codice: <b>${esc(c.c)}</b></span><button class="btn warn sm" data-a="rmc" data-id="${c.id}">✕</button></div>`).join('')}
@@ -142,7 +151,7 @@ function form(b){
 function drawRate(){const d=$('#dlg');$('#ft_r').innerHTML=[1,2,3,4,5].map(n=>`<span data-a="rate" data-n="${n}">${n<=d._rate?'★':'☆'}</span>`).join('')}
 function drawTags(){const t=$('#ft_tg');if(t)t.innerHTML=$('#dlg')._tags.map((x,i)=>`<span class="chip">@${esc(x)} <a href="#" data-a="rmt" data-i="${i}">✕</a></span>`).join('')}
 function cnt(){const p=$('#ft_p');if(p)$('#cnt').textContent=p.value.length+'/350'}
-const saveSet=async()=>{await rpc('admin_set_settings',{p_pw:S.pw,p_genres:S.genres,p_imp:S.cfg.impReq,p_tags:S.cfg.tags,p_cross:S.cross});await load();render()};
+const saveSet=async()=>{await rpc('admin_set_settings',{p_pw:S.pw,p_genres:S.genres,p_imp:S.cfg.impReq,p_tags:S.cfg.tags,p_cross:S.cross,p_reacts:S.reacts});await load();render()};
 
 document.addEventListener('input',e=>{
  if(e.target.id==='q'){S.q=e.target.value;renderList()}
@@ -163,7 +172,7 @@ document.addEventListener('keydown',e=>{
  if(e.target.id==='ft_ti'){e.preventDefault();const v=e.target.value.replace('@','').trim();const d=$('#dlg');if(v&&!d._tags.includes(v)){d._tags.push(v);drawTags()}e.target.value=''}
  else if(/^c\d+$/.test(e.target.id||''))act({dataset:{a:'cm',id:e.target.id.slice(1)}});
 });
-document.addEventListener('click',e=>{const t=e.target.closest('[data-a]');if(!t||t.tagName==='INPUT')return;if(t.tagName==='A')e.preventDefault();act(t)});
+document.addEventListener('click',e=>{const t=e.target.closest('[data-a]');if(!e.target.closest('#pop')&&!(t&&t.dataset.a==='pop'))$('#pop').style.display='none';if(!t||t.tagName==='INPUT')return;if(t.tagName==='A')e.preventDefault();act(t)});
 
 async function act(t){try{await act2(t)}catch(e){toast(e.message)}}
 async function act2(t){
@@ -193,18 +202,22 @@ async function act2(t){
   if(t.dataset.id){if(S.adm)await rpc('admin_update_book',{p_pw:S.pw,p_id:+t.dataset.id,...o});else await rpc('edit_book',{p_code:S.code,p_tok:S.tok,p_id:+t.dataset.id,...o})}
   else await rpc('add_book',{p_code:S.code,p_nick:S.me,p_tok:S.tok,...o});
   d.close();await load();fillFilters();renderList()}
- else if(a==='rx'){await rpc('toggle_reaction',{p_code:S.code,p_nick:S.me,p_book:id,p_kind:t.dataset.k});await load();renderList()}
+ else if(a==='rx'||a==='rxp'){$('#pop').style.display='none';await rpc('toggle_reaction',{p_code:S.code,p_nick:S.me,p_book:id,p_kind:t.dataset.k});await load();renderList()}
  else if(a==='cm'){const v=$('#c'+id).value.trim();if(!v)return;await rpc('add_comment',{p_code:S.code,p_nick:S.me,p_book:id,p_body:v});S.open.add(id);await load();renderList()}
  else if(a==='del'){await rpc('admin_del_book',{p_pw:S.pw,p_id:id});await load();fillFilters();renderList()}
  else if(a==='delcov'){const b=B();await rpc('admin_update_book',{p_pw:S.pw,p_id:id,p_t:b.t,p_a:b.a,p_g:b.g,p_p:b.p,p_i:b.i,p_r:b.r,p_cov:'',p_tags:b.tags});await load();renderList()}
  else if(a==='delcm'){await rpc('admin_del_comment',{p_pw:S.pw,p_id:+t.dataset.c});await load();renderList()}
  else if(a==='addg'){const v=$('#ng').value.trim();if(v&&!S.genres.includes(v)){S.genres=[...S.genres,v];await saveSet()}}
  else if(a==='rmg'){S.genres=S.genres.filter((g,i)=>i!==+t.dataset.i);await saveSet()}
+ else if(a==='adde'){const g=[...new Intl.Segmenter().segment($('#ne').value.trim())][0],e=g?g.segment:'';if(!e||!/\p{Extended_Pictographic}/u.test(e))return toast('Scrivi o incolla un’emoji.');if(S.reacts.includes(e))return toast('C’è già.');if(S.reacts.length>=10)return toast('Massimo 10 emoji.');S.reacts=[...S.reacts,e];await saveSet()}
+ else if(a==='rme'){if(S.reacts.length<=1)return toast('Ne serve almeno una.');S.reacts=S.reacts.filter((x,i)=>i!==+t.dataset.i);await saveSet()}
+ else if(a==='pop'){const pop=$('#pop');if(pop.style.display==='flex'&&pop._id===id){pop.style.display='none';return}pop._id=id;const b=B(),r=t.getBoundingClientRect();pop.innerHTML=S.reacts.map(e=>`<button class="${(b.rx[e]||[]).includes(S.me)?'on':''}" data-a="rxp" data-k="${esc(e)}" data-id="${id}">${esc(e)}</button>`).join('');pop.style.display='flex';const w=pop.offsetWidth,ph=pop.offsetHeight;pop.style.left=Math.max(8,Math.min(r.left,innerWidth-w-8))+'px';pop.style.top=(r.bottom+6+ph>innerHeight?Math.max(8,r.top-ph-6):r.bottom+6)+'px'}
  else if(a==='chpw'){const v=$('#np').value;await rpc('admin_change_pw',{p_pw:S.pw,p_new:v});S.pw=v;$('#np').value='';toast('Password aggiornata ✓')}
  else if(a==='addc'){const n=$('#cn').value.trim(),c=$('#cc').value.trim();if(n&&c){await rpc('admin_add_class',{p_pw:S.pw,p_n:n,p_c:c});await adminLoad();renderPanel()}}
  else if(a==='rmc'){if(confirm('Eliminare la classe? I suoi libri resteranno visibili solo in Tutta la scuola.')){await rpc('admin_del_class',{p_pw:S.pw,p_id:id});await adminLoad();renderPanel()}}
 }
-setInterval(()=>{if(S.code&&S.cls&&!$('#dlg').open&&!(document.activeElement&&document.activeElement.closest('#list')))load().then(()=>{fillFilters();renderList()}).catch(()=>{})},20000);
+window.addEventListener('scroll',()=>{$('#pop').style.display='none'},{passive:true,capture:true});
+setInterval(()=>{if(S.code&&S.cls&&!$('#dlg').open&&$('#pop').style.display!=='flex'&&!(document.activeElement&&document.activeElement.closest('#list')))load().then(()=>{fillFilters();renderList()}).catch(()=>{})},20000);
 render();
 </script>
 </body>
