@@ -43,6 +43,7 @@ dialog::backdrop{background:#0008}
 .hint{background:var(--pri2);border-radius:10px;padding:6px 10px;font-size:.85rem;margin-bottom:8px}
 .err{color:#e5484d;font-weight:700;min-height:1.2em}
 .hide{display:none!important}
+.by{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:.92rem;border-bottom:1px solid var(--line);padding-bottom:6px}
 #toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--adm);color:var(--admt);padding:10px 16px;border-radius:12px;display:none;z-index:99;max-width:90%}
 </style>
 </head>
@@ -53,8 +54,9 @@ dialog::backdrop{background:#0008}
 const API='https://dnkjdixhtauvdaypdyqs.supabase.co',KEY='sb_publishable_P74WM-SxKXVHr6oSkNEBUA_FntCp5tB';
 const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const $=s=>document.querySelector(s);
-let S={code:'',me:'',cls:null,genres:[],cfg:{impReq:true,tags:true},cross:false,books:[],scope:'mine',adm:false,pw:'',classes:[],showPanel:false,q:'',fg:'',fr:'',ft:'',open:new Set()};
+let S={code:'',me:'',tok:'',cls:null,genres:[],cfg:{impReq:true,tags:true},cross:false,books:[],scope:'mine',adm:false,pw:'',classes:[],showPanel:false,q:'',fg:'',fr:'',ft:'',open:new Set()};
 try{S.me=localStorage.getItem('bdc_nick')||''}catch(e){}
+try{S.tok=localStorage.getItem('bdc_tok')||'';if(!S.tok){S.tok=[...crypto.getRandomValues(new Uint8Array(16))].map(x=>x.toString(16).padStart(2,'0')).join('');localStorage.setItem('bdc_tok',S.tok)}}catch(e){if(!S.tok)S.tok=Math.random().toString(36).slice(2)+Math.random().toString(36).slice(2)}
 const stars=n=>'★'.repeat(n)+'☆'.repeat(5-n);
 async function rpc(fn,a){
  let r;try{r=await fetch(API+'/rest/v1/rpc/'+fn,{method:'POST',headers:{apikey:KEY,'Content-Type':'application/json'},body:JSON.stringify(a)})}catch(e){throw new Error('Connessione assente, riprova.')}
@@ -63,7 +65,7 @@ async function rpc(fn,a){
  return j;
 }
 function toast(t){const e=$('#toast');e.textContent=t;e.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(()=>e.style.display='none',3500)}
-async function load(){const d=await rpc('get_state',{p_code:S.code});S.cls=d.cls;S.genres=d.genres;S.cfg=d.cfg;S.cross=d.cross;S.books=d.books;if(!d.cross)S.scope='mine'}
+async function load(){const d=await rpc('get_state',{p_code:S.code,p_tok:S.tok});S.cls=d.cls;S.genres=d.genres;S.cfg=d.cfg;S.cross=d.cross;S.books=d.books;if(!d.cross)S.scope='mine'}
 async function adminLoad(){S.classes=await rpc('admin_get',{p_pw:S.pw})}
 const vis=()=>S.books.filter(b=>S.scope==='all'||b.cls===S.cls);
 
@@ -103,7 +105,7 @@ function card(b){
  const cov=b.cov?`<img class="cov" src="${esc(b.cov)}" alt="Copertina" onerror="this.outerHTML='<div class=&quot;cov&quot;>${esc(b.t[0])}</div>'">`:`<div class="cov">${esc(b.t[0])}</div>`;
  const mine=n=>b.rx[n].includes(S.me)?'on':'';
  const mod=S.adm?`<div class="mod"><button class="btn ghost sm" data-a="edit" data-id="${b.id}">✏️ Modifica</button><button class="btn warn sm" data-a="del" data-id="${b.id}">🗑️ Elimina scheda</button>${b.cov?`<button class="btn warn sm" data-a="delcov" data-id="${b.id}">Rimuovi immagine</button>`:''}</div>`:'';
- return `<article class="card book">${mod}<div class="top">${cov}<div><h3>${esc(b.t)}</h3><div class="mut">di ${esc(b.a)}</div><span class="chip">${esc(b.g)}</span><div class="stars">${stars(b.r)}</div><div class="mut">Consigliato da <b>${esc(b.by)}</b>${S.scope==='all'?' ('+esc(b.cls)+')':''}</div></div></div>
+ return `<article class="card book">${mod}<div class="by"><span>👤 <b>${esc(b.by)}</b>${S.scope==='all'?' · '+esc(b.cls):''}</span>${b.mine&&!S.adm?`<button class="btn ghost sm" data-a="edit" data-id="${b.id}">✏️ Modifica</button>`:''}</div><div class="top">${cov}<div><h3>${esc(b.t)}</h3><div class="mut">di ${esc(b.a)}</div><span class="chip">${esc(b.g)}</span><div class="stars">${stars(b.r)}</div></div></div>
  <div>${esc(b.p)}</div>${b.i?`<div class="mut"><b>Cosa ne penso:</b> ${esc(b.i)}</div>`:''}
  ${b.tags.length?`<div>👉 Per: ${b.tags.map(t=>`<span class="chip">@${esc(t)}</span>`).join('')}</div>`:''}
  <div class="rx"><button class="${mine('ins')}" data-a="rx" data-k="ins" data-id="${b.id}">✨ Mi ispira ${b.rx.ins.length}</button><button class="${mine('lett')}" data-a="rx" data-k="lett" data-id="${b.id}">✅ Letto anch’io ${b.rx.lett.length}</button></div>
@@ -134,7 +136,7 @@ function form(b){
  <label>Voto</label><div class="stars pick" id="ft_r"></div>
  ${S.cfg.tags?`<label>A chi lo consigli? (scrivi uno pseudonimo e premi Invio)</label><div id="ft_tg"></div><input id="ft_ti" placeholder="@pseudonimo">`:''}
  <div class="err" id="ferr"></div>
- <div class="row" style="justify-content:flex-end"><button class="btn ghost" data-a="close">Annulla</button><button class="btn" data-a="save" data-id="${b?b.id:''}">Pubblica</button></div>`;
+ <div class="row" style="justify-content:flex-end"><button class="btn ghost" data-a="close">Annulla</button><button class="btn" data-a="save" data-id="${b?b.id:''}">${b?'Salva modifiche':'Pubblica'}</button></div>`;
  drawRate();drawTags();cnt();d.showModal();
 }
 function drawRate(){const d=$('#dlg');$('#ft_r').innerHTML=[1,2,3,4,5].map(n=>`<span data-a="rate" data-n="${n}">${n<=d._rate?'★':'☆'}</span>`).join('')}
@@ -188,8 +190,8 @@ async function act2(t){
   const v=k=>$('#ft_'+k).value.trim(),cov=v('u')||d._cov;
   if(!v('t')||!v('a')||!v('p')||!d._rate||(S.cfg.impReq&&!v('i')))return $('#ferr').textContent='Compila titolo, autore, trama, voto'+(S.cfg.impReq?' e impressione':'')+'.';
   const o={p_t:v('t'),p_a:v('a'),p_g:v('g'),p_p:v('p'),p_i:v('i'),p_r:d._rate,p_cov:cov,p_tags:[...d._tags]};
-  if(t.dataset.id)await rpc('admin_update_book',{p_pw:S.pw,p_id:+t.dataset.id,...o});
-  else await rpc('add_book',{p_code:S.code,p_nick:S.me,...o});
+  if(t.dataset.id){if(S.adm)await rpc('admin_update_book',{p_pw:S.pw,p_id:+t.dataset.id,...o});else await rpc('edit_book',{p_code:S.code,p_tok:S.tok,p_id:+t.dataset.id,...o})}
+  else await rpc('add_book',{p_code:S.code,p_nick:S.me,p_tok:S.tok,...o});
   d.close();await load();fillFilters();renderList()}
  else if(a==='rx'){await rpc('toggle_reaction',{p_code:S.code,p_nick:S.me,p_book:id,p_kind:t.dataset.k});await load();renderList()}
  else if(a==='cm'){const v=$('#c'+id).value.trim();if(!v)return;await rpc('add_comment',{p_code:S.code,p_nick:S.me,p_book:id,p_body:v});S.open.add(id);await load();renderList()}
