@@ -52,6 +52,7 @@ dialog::backdrop{background:#0008}
 .rxsum button{border:2px solid transparent;background:var(--card);border-radius:999px;padding:2px 10px;cursor:pointer;font-size:1.1rem;line-height:1.3}
 .rxsum button.on{border-color:var(--pri)}
 .rxsum small{font-size:.8rem;color:var(--mut);font-weight:700}
+.foot{border-top:1px solid var(--line);padding-top:8px;font-size:.92rem}
 #toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--adm);color:var(--admt);padding:10px 16px;border-radius:12px;display:none;z-index:99;max-width:90%}
 </style>
 </head>
@@ -115,11 +116,11 @@ function card(b){
  const mod=S.adm?`<div class="mod"><button class="btn ghost sm" data-a="edit" data-id="${b.id}">✏️ Modifica</button><button class="btn warn sm" data-a="del" data-id="${b.id}">🗑️ Elimina scheda</button>${b.cov?`<button class="btn warn sm" data-a="delcov" data-id="${b.id}">Rimuovi immagine</button>`:''}</div>`:'';
  return `<article class="card book">${mod}<div class="by"><span>👤 <b>${esc(b.by)}</b>${S.scope==='all'?' · '+esc(b.cls):''}</span>${b.mine&&!S.adm?`<button class="btn ghost sm" data-a="edit" data-id="${b.id}">✏️ Modifica</button>`:''}</div><div class="top">${cov}<div><h3>${esc(b.t)}</h3><div class="mut">di ${esc(b.a)}</div><span class="chip">${esc(b.g)}</span><div class="stars">${stars(b.r)}</div></div></div>
  <div>${esc(b.p)}</div>${b.i?`<div class="mut"><b>Cosa ne penso:</b> ${esc(b.i)}</div>`:''}
- ${b.tags.length?`<div>👉 Per: ${b.tags.map(t=>`<span class="chip">@${esc(t)}</span>`).join('')}</div>`:''}
+ 
  <div><button class="rxadd" data-a="pop" data-id="${b.id}" aria-label="Aggiungi una reazione">😊 ＋</button>${rxs?`<div class="rxsum">${rxs}</div>`:''}</div>
  <details data-id="${b.id}" ${S.open.has(b.id)?'open':''}><summary>💬 Commenti (${b.cm.length})</summary>
  ${b.cm.map(c=>`<div class="cm"><span><b>${esc(c.by)}</b>: ${esc(c.tx)}</span>${S.adm?`<button class="btn warn sm" data-a="delcm" data-id="${b.id}" data-c="${c.id}">🗑️</button>`:''}</div>`).join('')}
- <div class="row" style="margin-top:6px"><input id="c${b.id}" maxlength="200" placeholder="Scrivi un commento gentile…"><button class="btn sm" data-a="cm" data-id="${b.id}">Invia</button></div></details></article>`;
+ <div class="row" style="margin-top:6px"><input id="c${b.id}" maxlength="200" placeholder="Scrivi un commento gentile…"><button class="btn sm" data-a="cm" data-id="${b.id}">Invia</button></div></details>${b.tags.length||b.w?`<div class="foot">${b.tags.length?`👉 Consigliato a ${b.tags.map(t=>`<span class="chip">@${esc(t)}</span>`).join('')}`:'👉 Consigliato'}${b.w?`<div class="mut" style="margin-top:4px"><b>Perché:</b> ${esc(b.w)}</div>`:''}</div>`:''}</article>`;
 }
 function renderPanel(){
  const p=$('#panel');if(!S.adm||!S.showPanel){p.innerHTML='';return}
@@ -143,13 +144,14 @@ function form(b){
  <textarea id="ft_p" rows="3" maxlength="350">${esc(e.p)}</textarea>
  <label>Cosa ti è piaciuto e cosa no? ${S.cfg.impReq?'':'(facoltativo)'}</label><textarea id="ft_i" rows="3" maxlength="400">${esc(e.i)}</textarea>
  <label>Voto</label><div class="stars pick" id="ft_r"></div>
- ${S.cfg.tags?`<label>A chi lo consigli? (scrivi uno pseudonimo e premi Invio)</label><div id="ft_tg"></div><input id="ft_ti" placeholder="@pseudonimo">`:''}
+ ${S.cfg.tags?`<label>A chi lo consigli? (scrivi uno pseudonimo e premi Aggiungi)</label><div id="ft_tg"></div><div class="row"><input id="ft_ti" placeholder="@pseudonimo"><button type="button" class="btn ghost sm" data-a="addtag">Aggiungi</button></div><label style="margin-top:10px;display:block">Perché lo consigli a loro? (facoltativo)</label><textarea id="ft_w" rows="2" maxlength="200" placeholder="es. Ha un finale che ti farà impazzire!">${esc(e.w||'')}</textarea>`:''}
  <div class="err" id="ferr"></div>
  <div class="row" style="justify-content:flex-end"><button class="btn ghost" data-a="close">Annulla</button><button class="btn" data-a="save" data-id="${b?b.id:''}">${b?'Salva modifiche':'Pubblica'}</button></div>`;
  drawRate();drawTags();cnt();d.showModal();
 }
 function drawRate(){const d=$('#dlg');$('#ft_r').innerHTML=[1,2,3,4,5].map(n=>`<span data-a="rate" data-n="${n}">${n<=d._rate?'★':'☆'}</span>`).join('')}
 function drawTags(){const t=$('#ft_tg');if(t)t.innerHTML=$('#dlg')._tags.map((x,i)=>`<span class="chip">@${esc(x)} <a href="#" data-a="rmt" data-i="${i}">✕</a></span>`).join('')}
+function addTag(){const i=$('#ft_ti');if(!i)return;const v=i.value.replace('@','').trim(),d=$('#dlg');if(v&&!d._tags.includes(v)){d._tags.push(v);drawTags()}i.value=''}
 function cnt(){const p=$('#ft_p');if(p)$('#cnt').textContent=p.value.length+'/350'}
 const saveSet=async()=>{await rpc('admin_set_settings',{p_pw:S.pw,p_genres:S.genres,p_imp:S.cfg.impReq,p_tags:S.cfg.tags,p_cross:S.cross,p_reacts:S.reacts});await load();render()};
 
@@ -169,7 +171,7 @@ document.addEventListener('change',e=>{
 document.addEventListener('toggle',e=>{const d=e.target;if(d.tagName==='DETAILS'&&d.dataset.id){d.open?S.open.add(+d.dataset.id):S.open.delete(+d.dataset.id)}},true);
 document.addEventListener('keydown',e=>{
  if(e.key!=='Enter')return;
- if(e.target.id==='ft_ti'){e.preventDefault();const v=e.target.value.replace('@','').trim();const d=$('#dlg');if(v&&!d._tags.includes(v)){d._tags.push(v);drawTags()}e.target.value=''}
+ if(e.target.id==='ft_ti'){e.preventDefault();addTag()}
  else if(/^c\d+$/.test(e.target.id||''))act({dataset:{a:'cm',id:e.target.id.slice(1)}});
 });
 document.addEventListener('click',e=>{const t=e.target.closest('[data-a]');if(!e.target.closest('#pop')&&!(t&&t.dataset.a==='pop'))$('#pop').style.display='none';if(!t||t.tagName==='INPUT')return;if(t.tagName==='A')e.preventDefault();act(t)});
@@ -194,18 +196,19 @@ async function act2(t){
  else if(a==='new')form();
  else if(a==='edit')form(B());
  else if(a==='rate'){d._rate=+t.dataset.n;drawRate()}
+ else if(a==='addtag')addTag();
  else if(a==='rmt'){d._tags.splice(+t.dataset.i,1);drawTags()}
  else if(a==='save'){
-  const v=k=>$('#ft_'+k).value.trim(),cov=v('u')||d._cov;
+  addTag();const v=k=>$('#ft_'+k).value.trim(),cov=v('u')||d._cov;
   if(!v('t')||!v('a')||!v('p')||!d._rate||(S.cfg.impReq&&!v('i')))return $('#ferr').textContent='Compila titolo, autore, trama, voto'+(S.cfg.impReq?' e impressione':'')+'.';
-  const o={p_t:v('t'),p_a:v('a'),p_g:v('g'),p_p:v('p'),p_i:v('i'),p_r:d._rate,p_cov:cov,p_tags:[...d._tags]};
+  const o={p_t:v('t'),p_a:v('a'),p_g:v('g'),p_p:v('p'),p_i:v('i'),p_r:d._rate,p_cov:cov,p_tags:[...d._tags],p_why:$('#ft_w')?v('w'):''};
   if(t.dataset.id){if(S.adm)await rpc('admin_update_book',{p_pw:S.pw,p_id:+t.dataset.id,...o});else await rpc('edit_book',{p_code:S.code,p_tok:S.tok,p_id:+t.dataset.id,...o})}
   else await rpc('add_book',{p_code:S.code,p_nick:S.me,p_tok:S.tok,...o});
   d.close();await load();fillFilters();renderList()}
  else if(a==='rx'||a==='rxp'){$('#pop').style.display='none';await rpc('toggle_reaction',{p_code:S.code,p_nick:S.me,p_book:id,p_kind:t.dataset.k});await load();renderList()}
  else if(a==='cm'){const v=$('#c'+id).value.trim();if(!v)return;await rpc('add_comment',{p_code:S.code,p_nick:S.me,p_book:id,p_body:v});S.open.add(id);await load();renderList()}
  else if(a==='del'){await rpc('admin_del_book',{p_pw:S.pw,p_id:id});await load();fillFilters();renderList()}
- else if(a==='delcov'){const b=B();await rpc('admin_update_book',{p_pw:S.pw,p_id:id,p_t:b.t,p_a:b.a,p_g:b.g,p_p:b.p,p_i:b.i,p_r:b.r,p_cov:'',p_tags:b.tags});await load();renderList()}
+ else if(a==='delcov'){const b=B();await rpc('admin_update_book',{p_pw:S.pw,p_id:id,p_t:b.t,p_a:b.a,p_g:b.g,p_p:b.p,p_i:b.i,p_r:b.r,p_cov:'',p_tags:b.tags,p_why:b.w||''});await load();renderList()}
  else if(a==='delcm'){await rpc('admin_del_comment',{p_pw:S.pw,p_id:+t.dataset.c});await load();renderList()}
  else if(a==='addg'){const v=$('#ng').value.trim();if(v&&!S.genres.includes(v)){S.genres=[...S.genres,v];await saveSet()}}
  else if(a==='rmg'){S.genres=S.genres.filter((g,i)=>i!==+t.dataset.i);await saveSet()}
